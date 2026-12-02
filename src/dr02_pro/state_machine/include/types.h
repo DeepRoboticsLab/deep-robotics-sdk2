@@ -59,7 +59,7 @@ struct UserCommand {
   double time_stamp;
   int safe_control_mode;
   uint8_t target_mode;
-  uint8_t target_policy;  ///< 0=AMP, 1=Mimic (used for direct policy switching)
+  uint8_t target_policy;  ///< 0=AMP, 1=Mimic, 2=Depth (used for direct policy switching)
   float forward_vel_scale;
   float side_vel_scale;
   float turning_vel_scale;
@@ -68,6 +68,7 @@ struct UserCommand {
 enum PolicyMode {
     kAMP = 0,
     kMimic = 1,
+    kDepth = 2,
 };
 
 enum RobotName {
@@ -81,6 +82,7 @@ enum RobotMotionState {
     StandUp = 3,             ///< transition state, auto-switches after 3s
     RLControlAMP = 4,
     RLControlMimic = 5,
+    RLControlDepth = 6,
 };
 
 enum StateName {
@@ -91,6 +93,7 @@ enum StateName {
     kStandUp = RobotMotionState::StandUp,
     kRLControlAMP = RobotMotionState::RLControlAMP,
     kRLControlMimic = RobotMotionState::RLControlMimic,
+    kRLControlDepth = RobotMotionState::RLControlDepth,
 };
 
 enum KeyCode {
@@ -98,6 +101,7 @@ enum KeyCode {
     L2,
     R1,
     R2,
+    CAMERA,
     UNKNOWN
 };
 

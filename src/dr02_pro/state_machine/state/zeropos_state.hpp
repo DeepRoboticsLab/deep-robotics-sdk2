@@ -7,7 +7,7 @@
  * @copyright Copyright (c) 2026 DEEPRobotics
  *
  * State flow:
- *   Idle → ZeroPos → (press 'c'/'v') → StandUp → RLControlAMP/Mimic
+ *   Idle → ZeroPos → (press 'c'/'v'/'b') → StandUp → RLControlAMP/Mimic/Depth
  *
  * ZeroPos interpolates all joints from their current position to the zero
  * pose over 3 seconds using cubic splines, then holds until the user
@@ -170,6 +170,13 @@ public:
         if (uc_ptr_->GetUserCommand()->target_mode ==
             uint8_t(RobotMotionState::RLControlMimic)) {
             std::cout << "go to standup -> mimic" << std::endl;
+            return StateName::kStandUp;
+        }
+
+        // Transition to Depth via StandUp
+        if (uc_ptr_->GetUserCommand()->target_mode ==
+            uint8_t(RobotMotionState::RLControlDepth)) {
+            std::cout << "go to standup -> depth" << std::endl;
             return StateName::kStandUp;
         }
 

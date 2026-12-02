@@ -52,3 +52,18 @@ ros2 run dr02_pro state_machine
 ```
 
 低层示例的运行命令请参阅[Topic 示例](EXAMPLES_CN.md)。
+
+## 5. 查看 MuJoCo 原始深度图
+
+只要 MuJoCo 仿真正在运行，无需启动或切换到 Depth 策略，即可另开一个终端查看深度图：
+
+```bash
+export ROS_DOMAIN_ID=<domain-id>
+source /opt/ros/<ros-distro>/setup.bash
+rviz2
+```
+
+`<domain-id>` 必须与仿真和 SDK 终端一致。在 RViz2 中依次点击
+**Add → By topic → /camera1/camera1/depth/image_rect_raw → Image**，即可查看 MuJoCo 发布的
+**128×96 原始深度图**。这里显示的不是经过 SDK 预处理后的 **16×32 策略输入**。Image 显示的
+**Reliability** 保持为 **Reliable**。

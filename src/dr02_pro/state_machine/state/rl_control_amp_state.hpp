@@ -384,6 +384,16 @@ public:
             }
         }
 
+        // Switch directly to Depth ('b' key sets target_mode = RLControlDepth)
+        if (user_command.target_mode == uint8_t(RobotMotionState::RLControlDepth)) {
+            if (IsReadyToSwitch()) {
+                std::cout << "[SWITCH] AMP -> Depth (direct)" << std::endl;
+                return StateName::kRLControlDepth;
+            }
+            user_command.target_mode = uint8_t(RobotMotionState::RLControlAMP);
+            uc_ptr_->GetUserCommand()->target_mode = uint8_t(RobotMotionState::RLControlAMP);
+        }
+
         return StateName::kRLControlAMP;
     }
 };

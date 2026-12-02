@@ -59,7 +59,7 @@ The policy workflow spans the following repositories:
 
 | Repository | Role |
 | --- | --- |
-| [rl_training](https://github.com/DeepRoboticsLab/rl_training) | Train an AMP policy and export `policy.onnx`. |
+| [rl_training](https://github.com/DeepRoboticsLab/rl_training) | Train an AMP policy and export `policy.onnx`, and train a depth-image policy and export `depth_policy.onnx`. |
 | [deep-robotics-retarget](https://github.com/DeepRoboticsLab/deep-robotics-retarget) | Retarget a motion to the robot for Mimic tracking. |
 | [deep-robotics-mimic](https://github.com/DeepRoboticsLab/deep-robotics-mimic) | Prepare the reference motion, train a Mimic policy to track it, and export ONNX. |
 | This SDK | Load the exported policy, run inference, and send joint commands. |
@@ -67,6 +67,7 @@ The policy workflow spans the following repositories:
 | [deep-robotics-msg](https://github.com/DeepRoboticsLab/deep-robotics-msg.git) | Provide the shared `drdds` message interfaces. |
 
 AMP: **train → export ONNX → replace the SDK model → validate in simulation → deploy to the robot**.
+Depth: **train → export ONNX → replace the SDK model → validate in simulation → confirm the real-robot camera configuration → deploy to the robot**.
 Mimic: **retarget motion → prepare the tracking motion and train → export ONNX → load the motion/model pair in the SDK → validate → deploy**.
 
 For simulation, read both the [SDK simulation guide](docs/SIMULATION.md) and the
@@ -160,7 +161,84 @@ ONNX and that motion together; `fist_routine` is the bundled example.
    entry with `v`, return to AMP with `c`, and automatic return when the motion
    finishes. Keep the AMP model available for that return.
 
-### 5.4 Other Tasks and Reading Order
+### 5.4 Deploy a Depth-Image Policy
+
+The depth-image policy workflow is broadly the same as the AMP workflow, but uses
+`depth_policy.onnx`, enters `RLControlDepth`, and requires confirmation of the
+chest-camera configuration before hardware deployment. As with AMP, first read
+**[Real-Robot Deployment](docs/REAL_ROBOT.md) → [Developer Modes](docs/DEVELOPER_MODE.md) →
+[Camera Guide](docs/CAMERA.md) → [State Machine](docs/STATE_MACHINE.md)** in that order.
+
+1. **Train and export the depth-image policy.** Follow the DR02 depth-image policy
+   training and ONNX export instructions in [rl_training](https://github.com/DeepRoboticsLab/rl_training).
+   If you already have the exported `depth_policy.onnx`, start at the next step.
+2. **Replace the model file.** Replace this product's
+   [state_machine/policy/depth_policy.onnx](state_machine/policy/depth_policy.onnx)
+   with the newly exported `depth_policy.onnx`, keeping the same filename. If the SDK
+   is already built, replacing only this ONNX file requires restarting
+   `state_machine`, not recompiling C++.
+3. **Prepare the simulator.** Follow its
+   [environment setup](https://github.com/DeepRoboticsLab/deep-robotics-simulation/blob/main/README.md#3-environment-setup)
+   and [product configuration](https://github.com/DeepRoboticsLab/deep-robotics-simulation/blob/main/dr02_pro/README.md).
+   Use `control.mode: whole` and a scene with collidable ground, and confirm that the
+   depth camera is enabled. Start `python3 run_sim.py dr02_pro` from the simulation repository.
+4. **Build and run the SDK for simulation.** Follow
+   [Simulation](docs/SIMULATION.md) with `BUILD_SIM=ON`, then
+   [State Machine](docs/STATE_MACHINE.md). The depth-image policy path is
+   `Idle -> ZeroPos -> StandUp -> RLControlDepth`: request zero position with `z`, wait for it to settle,
+   then request Depth with `b`. Validate standing, steering, depth-image input, and damping before
+   moving to hardware; only one `/JOINTS_CMD` publisher may run.
+5. **Transfer and rebuild on the target.** Follow
+   [Real-Robot Deployment](docs/REAL_ROBOT.md) for the selected host. On the
+   offline AOS, transfer the message source and use the installer's `--source-dir`
+   option. Transfer the SDK source and policy assets, then make a fresh native
+   ARM build with `BUILD_PLATFORM=arm` and `BUILD_SIM=OFF`. The policy path is
+   resolved relative to the source location embedded at compilation, so retain
+   the source/assets on the target; copying only the executable is insufficient.
+6. **Confirm and start the chest camera.**
+   1. First enter Developer Mode according to [Developer Modes](docs/DEVELOPER_MODE.md)
+      to stop the robot's internal camera driver and release the device.
+   2. Follow [Camera Serial Numbers](docs/CAMERA.md#31-camera-serial-numbers) and run
+      `rs-enumerate-devices -s` to read the serial numbers of the connected cameras.
+   3. If the mapping between serial numbers and physical cameras is unknown, select any serial
+      number from the list and run the following command from the SDK repository root on the NOS host:
+
+      ```bash
+      ./scripts/start_depth_camera.sh "<serial_number>"
+      ```
+
+      Replace `<serial_number>` with the serial number selected for this attempt. During verification,
+      keep the script in the foreground so you can stop it with `Ctrl+C` and try another serial number.
+   4. Keep the camera script running. On a development host with a graphical display, open another
+      terminal using the same `ROS_DOMAIN_ID` and ROS 2 environment as the SDK:
+
+      ```bash
+      export ROS_DOMAIN_ID=<domain-id>
+      source /opt/ros/<ros-distro>/setup.bash
+      rviz2
+      ```
+
+      In RViz2, click **Add → By topic → /camera1/camera1/depth/image_rect_raw → Image**, and keep
+      the Image display's **Reliability** set to **Reliable**.
+   5. The image shown in RViz2 corresponds to the serial number used for this launch. If it shows
+      the chest camera's view, this confirms both its serial number and its depth image. Otherwise,
+      press `Ctrl+C` to stop the current camera process, select another serial number, and repeat
+      these steps. Once identified, record the chest-camera serial number, stop the foreground
+      verification process with `Ctrl+C`, and start the camera in the background with `nohup`:
+
+      ```bash
+      nohup ./scripts/start_depth_camera.sh "<serial_number>" > depth_camera.log 2>&1 &
+      ```
+
+      Use this command and the recorded chest-camera serial number for subsequent deployments without
+      repeating the identification process.
+7. **Confirm the real-robot control mode and operate.** Confirm that the robot is already in
+   **Whole-Body Development Mode**, then follow [State Machine](docs/STATE_MACHINE.md) and its safety
+   requirements. Confirm foot contact before entering policy control and use
+   the documented stop procedure. Revalidate any policy, controller, or camera-configuration
+   changes in simulation before repeating this step.
+
+### 5.5 Other Tasks and Reading Order
 
 For physical-robot tasks below, start with [Real-Robot Deployment](docs/REAL_ROBOT.md).
 Use the mode required by each example in [Developer Modes](docs/DEVELOPER_MODE.md).

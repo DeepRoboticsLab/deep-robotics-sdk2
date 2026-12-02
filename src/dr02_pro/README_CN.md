@@ -59,7 +59,7 @@ AOS（`10.21.33.103`）使用 Ubuntu 24.04 / ROS 2 Jazzy，架构为 ARM64，无
 
 | 仓库 | 职责 |
 | --- | --- |
-| [rl_training](https://github.com/DeepRoboticsLab/rl_training) | 训练 AMP 策略并导出 `policy.onnx`。 |
+| [rl_training](https://github.com/DeepRoboticsLab/rl_training) | 训练 AMP 策略并导出 `policy.onnx`，以及训练深度图策略并导出 `depth_policy.onnx`。 |
 | [deep-robotics-retarget](https://github.com/DeepRoboticsLab/deep-robotics-retarget) | 将源动作重定向到机器人，用于 Mimic 动作跟踪。 |
 | [deep-robotics-mimic](https://github.com/DeepRoboticsLab/deep-robotics-mimic) | 准备参考动作，训练跟踪该动作的 Mimic 策略并导出 ONNX。 |
 | 本 SDK | 加载导出策略、执行推理并发送关节命令。 |
@@ -67,6 +67,7 @@ AOS（`10.21.33.103`）使用 Ubuntu 24.04 / ROS 2 Jazzy，架构为 ARM64，无
 | [deep-robotics-msg](https://github.com/DeepRoboticsLab/deep-robotics-msg.git) | 提供共用的 `drdds` 消息接口。 |
 
 AMP：**训练 → 导出 ONNX → 替换 SDK 模型 → 仿真验证 → 实机部署**。
+深度图：**训练 → 导出 ONNX → 替换 SDK 模型 → 仿真验证 → 确认实机相机配置 → 实机部署**。
 Mimic：**动作重定向 → 准备跟踪动作并训练 → 导出 ONNX → SDK 加载动作与模型 → 仿真验证 → 实机部署**。
 
 仿真时，需要同时阅读 [SDK 仿真文档](docs/SIMULATION_CN.md)和
@@ -141,7 +142,66 @@ Mimic 策略需要训练时跟踪的参考动作。部署时同时提供 ONNX �
    使用 `v` 进入 Mimic、`c` 返回 AMP，并了解动作完成后自动返回 AMP 的行为。
    保留 AMP 模型以供返回时使用。
 
-### 5.4 其他任务的阅读顺序
+### 5.4 部署深度图策略
+
+深度图策略的部署流程与 AMP 大体一致，但使用 `depth_policy.onnx`，进入
+`RLControlDepth`，并在实机部署前确认胸前相机配置。实机部署前，同样先按顺序阅读
+**[实机部署](docs/REAL_ROBOT_CN.md) → [开发者模式](docs/DEVELOPER_MODE_CN.md) →
+[相机使用](docs/CAMERA_CN.md) → [状态机](docs/STATE_MACHINE_CN.md)**。
+
+1. **训练并导出深度图策略。** 按 [rl_training](https://github.com/DeepRoboticsLab/rl_training)
+   中的 DR02 深度图策略训练和 ONNX 导出说明操作。已有导出的 `depth_policy.onnx` 时，从下一步开始。
+2. **替换模型文件。** 将本产品的
+   [state_machine/policy/depth_policy.onnx](state_machine/policy/depth_policy.onnx)
+   替换为新导出的 `depth_policy.onnx`，保持文件名不变。SDK 已编译时，仅替换 ONNX 后重启
+   `state_machine` 即可，无需重新编译 C++。
+3. **准备仿真器。** 按仿真仓库的
+   [环境配置](https://github.com/DeepRoboticsLab/deep-robotics-simulation/blob/main/README_CN.md#3-环境配置)
+   和[产品配置](https://github.com/DeepRoboticsLab/deep-robotics-simulation/blob/main/dr02_pro/README_CN.md)准备环境，选择 `control.mode: whole` 及带碰撞地面的场景，
+   并确认已启用深度相机。在仿真仓库运行 `python3 run_sim.py dr02_pro`。
+4. **编译并运行 SDK 仿真。** 按[仿真文档](docs/SIMULATION_CN.md)使用 `BUILD_SIM=ON` 编译，
+   再按[状态机文档](docs/STATE_MACHINE_CN.md)运行。深度图策略路径为
+   `Idle -> ZeroPos -> StandUp -> RLControlDepth`：按 `z` 请求零位，等待姿态稳定后按 `b` 请求 Depth。
+   上机前先验证站立、方向控制、深度图输入和阻尼退出；同时只能有一个 `/JOINTS_CMD` 发布者。
+5. **传输并在目标主机重新编译。** 按[实机部署](docs/REAL_ROBOT_CN.md)选择运行主机。
+   离线 AOS 需传入msg仓库，用安装脚本的 `--source-dir` 安装。传输 SDK 源码和策略资源，
+   在目标 ARM 主机进行全新原生编译，设置 `BUILD_PLATFORM=arm`、`BUILD_SIM=OFF`。
+   策略路径相对于编译时记录的源码位置解析，需保留目标主机上的源码和资源，不能只复制可执行文件。
+6. **确认并启动胸前相机。**
+   1. 先按[开发者模式文档](docs/DEVELOPER_MODE_CN.md)进入开发者模式，停止机器人内部相机驱动并释放设备。
+   2. 按[相机文档](docs/CAMERA_CN.md#31-相机序列号)执行 `rs-enumerate-devices -s`，读取已连接相机的序列号。
+   3. 如果不知道序列号与物理相机的对应关系，从列表中任选一个序列号，在 NOS 主机的 SDK 仓库根目录执行：
+
+      ```bash
+      ./scripts/start_depth_camera.sh "<serial_number>"
+      ```
+
+      将 `<serial_number>` 替换为本次选择的序列号。验证期间让脚本在前台运行，以便按 `Ctrl+C` 停止并更换序列号。
+   4. 保持相机脚本运行，在具有图形界面的开发主机上另开终端，使用与 SDK 相同的 `ROS_DOMAIN_ID` 和 ROS 2 环境：
+
+      ```bash
+      export ROS_DOMAIN_ID=<domain-id>
+      source /opt/ros/<ros-distro>/setup.bash
+      rviz2
+      ```
+
+      在 RViz2 中依次点击
+      **Add → By topic → /camera1/camera1/depth/image_rect_raw → Image**，并将 Image 显示的
+      **Reliability** 保持为 **Reliable**。
+   5. 此时 RViz2 显示的图像与本次启动使用的序列号对应。如果画面来自胸前相机，即可同时确认其序列号并验证深度图；
+      如果不是，按 `Ctrl+C` 停止当前相机进程，换用另一个序列号并重复上述步骤。确认后请记下胸前相机的序列号，
+      按 `Ctrl+C` 停止用于验证的前台进程，再使用 `nohup` 正式后台启动相机：
+
+      ```bash
+      nohup ./scripts/start_depth_camera.sh "<serial_number>" > depth_camera.log 2>&1 &
+      ```
+
+      后续部署也使用该命令和已记录的胸前相机序列号，无需重复识别。
+7. **确认实机模式并运行。** 确认机器人已处于**全身开发模式**，
+   再按[状态机](docs/STATE_MACHINE_CN.md)及其安全要求操作。进入策略控制前确认双脚接地，
+   按文档执行停止流程。修改策略、控制器或相机配置后，先重新仿真验证，再重复上机流程。
+
+### 5.5 其他任务的阅读顺序
 
 下表中的实机任务先完成[实机部署](docs/REAL_ROBOT_CN.md)，再按
 [开发者模式](docs/DEVELOPER_MODE_CN.md)进入对应示例要求的模式。

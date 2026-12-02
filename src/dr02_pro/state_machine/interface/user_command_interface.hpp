@@ -74,14 +74,14 @@ class UserCommandInterface {
               << "╚════════════════════════════════════════════════╝\n"
               << "  Movement:  Left joystick\n"
               << "  Rotation:  Right joystick\n"
-              << "  Mode:      L1 (zeropos)  L2 (AMP)  R1 (Mimic)  R2 (damping) \n"
+              << "  Mode:      L1 (zeropos)  L2 (AMP)  R1 (Mimic)  R2 (damping)  CAMERA (Depth) \n"
               << "╔════════════════════════════════════════════════╗\n"
               << "║                KEYBOARD TELEOP                 ║\n"
               << "╚════════════════════════════════════════════════╝\n"
               << "  Movement:  W/S (forward/back)  A/D (left/right)\n"
               << "  Rotation:  Q (CCW)  E (CW)\n"
-              << "  Mode:      Z (zeropos)  C (to AMP)  V (to Mimic)  R (damping)\n"
-              << "  Movement:  W/S/A/D/Q/E (in AMPControl states)\n"
+              << "  Mode:      Z (zeropos)  C (to AMP)  V (to Mimic)  B (to Depth)  R (damping)\n"
+              << "  Movement:  W/S/A/D/Q/E (in AMP/Depth control states)\n"
               << "\n";
 
     start_thread_flag_ = true;
@@ -148,7 +148,8 @@ class UserCommandInterface {
     static const std::unordered_map<std::string, KeyCode> key_map = {{"G20_KEY_L1", KeyCode::L1},
                                                                      {"G20_KEY_L2", KeyCode::L2},
                                                                      {"G20_KEY_R1", KeyCode::R1},
-                                                                     {"G20_KEY_R2", KeyCode::R2}};
+                                                                     {"G20_KEY_R2", KeyCode::R2},
+                                                                     {"G20_KEY_CAMERA", KeyCode::CAMERA}};
 
     KeyCode code = KeyCode::UNKNOWN;
     const auto it = key_map.find(msg->data);
@@ -169,6 +170,14 @@ class UserCommandInterface {
           usr_cmd_->target_policy = uint8_t(PolicyMode::kAMP);
           usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlAMP);
           std::cout << "[MODE] AMP\n";
+        }
+        break;
+      case KeyCode::CAMERA:
+        if (current_state == RobotMotionState::ZeroPos ||
+            current_state == RobotMotionState::RLControlAMP) {
+          usr_cmd_->target_policy = uint8_t(PolicyMode::kDepth);
+          usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlDepth);
+          std::cout << "[MODE] Depth\n";
         }
         break;
       case KeyCode::R1:
@@ -250,6 +259,10 @@ class UserCommandInterface {
               usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlAMP);
             } else if (key == 'v') {
               usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlMimic);
+            } else if (key == 'b') {
+              usr_cmd_->target_policy = uint8_t(PolicyMode::kDepth);
+              usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlDepth);
+              std::cout << "[MODE] ZeroPos -> Depth\n";
             }
             break;
           case RobotMotionState::RLControlMimic:
@@ -260,10 +273,20 @@ class UserCommandInterface {
             }
             break;
           case RobotMotionState::RLControlAMP:
-            // 'v' switches directly to Mimic, 'c' is no-op (already in AMP)
-            if (key == 'v') {
+          case RobotMotionState::RLControlDepth:
+            if (current_state == RobotMotionState::RLControlAMP && key == 'v') {
               usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlMimic);
               std::cout << "[MODE] AMP -> Mimic (direct)\n";
+            }
+            if (current_state == RobotMotionState::RLControlAMP && key == 'b') {
+              usr_cmd_->target_policy = uint8_t(PolicyMode::kDepth);
+              usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlDepth);
+              std::cout << "[MODE] AMP -> Depth (direct)\n";
+            }
+            if (current_state == RobotMotionState::RLControlDepth && key == 'c') {
+              usr_cmd_->target_policy = uint8_t(PolicyMode::kAMP);
+              usr_cmd_->target_mode = uint8_t(RobotMotionState::RLControlAMP);
+              std::cout << "[MODE] Depth -> AMP (direct)\n";
             }
             if (key == 'w') {
               usr_cmd_->forward_vel_scale = AXIS_STEP;
@@ -300,7 +323,8 @@ class UserCommandInterface {
       }
 
       if (current_state == RobotMotionState::RLControlMimic ||
-          current_state == RobotMotionState::RLControlAMP) {
+          current_state == RobotMotionState::RLControlAMP ||
+          current_state == RobotMotionState::RLControlDepth) {
         if (keyboard_forward_active && current_time_ms - forward_last_input_ms > KEY_HOLD_TIMEOUT_MS) {
           usr_cmd_->forward_vel_scale = 0.0f;
           keyboard_forward_active = false;

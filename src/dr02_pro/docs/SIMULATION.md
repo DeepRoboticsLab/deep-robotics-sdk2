@@ -52,3 +52,18 @@ ros2 run dr02_pro state_machine
 ```
 
 See [Topic Examples](EXAMPLES.md) for low-level example commands.
+
+## 5. View MuJoCo Raw Depth Images
+
+The Depth policy does not need to be running. While the MuJoCo simulation is running, open another terminal to view the depth images:
+
+```bash
+export ROS_DOMAIN_ID=<domain-id>
+source /opt/ros/<ros-distro>/setup.bash
+rviz2
+```
+
+`<domain-id>` must match the simulation and SDK terminals. In RViz2, click
+**Add → By topic → /camera1/camera1/depth/image_rect_raw → Image** to view the
+**128×96 raw depth images** published by MuJoCo. These are not the **16×32 policy-input frames**
+produced by SDK preprocessing. Keep the Image display's **Reliability** set to **Reliable**.

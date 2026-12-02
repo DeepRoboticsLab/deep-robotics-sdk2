@@ -14,9 +14,9 @@
 
 using namespace deep_robotics::dr02_pro;
 
-int main() {
+int main(int argc, char* argv[]) {
   std::cout << "State Machine Start Running" << std::endl;
-  rclcpp::init(0, 0);
+  rclcpp::init(argc, argv);
 
   std::shared_ptr<HumanoidStateMachine> fsm =
       std::make_shared<HumanoidStateMachine>(RobotName::DR2PRO);

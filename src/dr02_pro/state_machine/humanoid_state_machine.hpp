@@ -24,6 +24,7 @@
 #include "standup_state.hpp"
 #include "rl_control_mimic_state.hpp"
 #include "rl_control_amp_state.hpp"
+#include "rl_control_depth_state.hpp"
 
 #include "safe_controller.hpp"
 #include "user_command_interface.hpp"
@@ -37,6 +38,7 @@ private:
     std::shared_ptr<StateBase> standup_controller_;
     std::shared_ptr<StateBase> rl_control_mimic_controller_;
     std::shared_ptr<StateBase> rl_control_amp_controller_;
+    std::shared_ptr<StateBase> rl_control_depth_controller_;
 
 public:
     int run_cnt_ = 0;
@@ -97,6 +99,7 @@ public:
         standup_controller_ = std::make_shared<StandUpState>(robot_name_, "standup", data_ptr);
         rl_control_mimic_controller_ = std::make_shared<RLControlMimicState>(robot_name_, "rl_control_mimic", data_ptr);
         rl_control_amp_controller_ = std::make_shared<RLControlAMPState>(robot_name_, "rl_control_amp", data_ptr);
+        rl_control_depth_controller_ = std::make_shared<RLControlDepthState>(robot_name_, "rl_control_depth", data_ptr);
 
         current_controller_ = idle_controller_;
         current_state_name_ = kIdle;
@@ -180,6 +183,9 @@ public:
             }
             case StateName::kRLControlMimic: {
                 return rl_control_mimic_controller_;
+            }
+            case StateName::kRLControlDepth: {
+                return rl_control_depth_controller_;
             }
             default: {
                 std::cerr << "error state name" << std::endl;

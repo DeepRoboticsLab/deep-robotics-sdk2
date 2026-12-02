@@ -11,7 +11,7 @@
  * to the target RLControl state specified by target_mode.
  *
  * Flow:
- *   ZeroPos --c/v--> StandUp --3s--> RLControlAMP / RLControlMimic
+ *   ZeroPos --c/v/b--> StandUp --3s--> RLControlAMP / RLControlMimic / RLControlDepth
  *   RLControlMimic --c/auto--> StandUp --3s--> RLControlAMP
  *   RLControlAMP --v--> StandUp --3s--> RLControlMimic
  */
@@ -139,6 +139,10 @@ public:
         if (target == uint8_t(RobotMotionState::RLControlMimic)) {
             std::cout << "[standup] -> RLControlMimic" << std::endl;
             return StateName::kRLControlMimic;
+        }
+        if (target == uint8_t(RobotMotionState::RLControlDepth)) {
+            std::cout << "[standup] -> RLControlDepth" << std::endl;
+            return StateName::kRLControlDepth;
         }
 
         // Fallback: go to AMP (default)
