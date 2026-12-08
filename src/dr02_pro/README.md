@@ -196,10 +196,12 @@ chest-camera configuration before hardware deployment. As with AMP, first read
    resolved relative to the source location embedded at compilation, so retain
    the source/assets on the target; copying only the executable is insufficient.
 6. **Confirm and start the chest camera.**
+   A wired Ethernet connection between the development host and robot is required only for
+   depth-camera debugging; other operations, such as transfer and compilation, can use Wi-Fi.
    1. First enter Developer Mode according to [Developer Modes](docs/DEVELOPER_MODE.md)
       to stop the robot's internal camera driver and release the device.
    2. Follow [Camera Serial Numbers](docs/CAMERA.md#31-camera-serial-numbers) and run
-      `rs-enumerate-devices -s` to read the serial numbers of the connected cameras.
+      `rs-enumerate-devices -s` on the NOS host to read the serial numbers of the connected cameras.
    3. If the mapping between serial numbers and physical cameras is unknown, select any serial
       number from the list and run the following command from the SDK repository root on the NOS host:
 
@@ -231,7 +233,8 @@ chest-camera configuration before hardware deployment. As with AMP, first read
       ```
 
       Use this command and the recorded chest-camera serial number for subsequent deployments without
-      repeating the identification process.
+      repeating the identification process. **After completing the verification above, close RViz2
+      when running the camera on the physical robot; otherwise, the topic rate may decrease.**
 7. **Confirm the real-robot control mode and operate.** Confirm that the robot is already in
    **Whole-Body Development Mode**, then follow [State Machine](docs/STATE_MACHINE.md) and its safety
    requirements. Confirm foot contact before entering policy control and use

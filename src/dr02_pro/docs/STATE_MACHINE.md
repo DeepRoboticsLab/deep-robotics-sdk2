@@ -109,7 +109,12 @@ ros2 run dr02_pro state_machine --ros-args -p depth_debug_udp_target:=10.21.33.1
 ```
 
 `10.21.33.101` is only an example. Replace it with the actual receiver IP address, not the robot's
-IP address.
+IP address. In this example, the local computer's wired IP address is on the same subnet as the AOS
+and NOS hosts, facilitating depth-image viewing over UDP.
+
+When running the Depth policy on the physical robot, keep the Ethernet cable between the local
+computer and robot connected to view depth-image debug information, and follow the safety
+requirements below.
 
 After starting the state machine, open another terminal on the computer running the viewer, change
 to the `deep-robotics-sdk2` directory, and run:
