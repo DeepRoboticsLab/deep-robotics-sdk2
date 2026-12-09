@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.1] - 2026-12-08
+
+### Changed
+
+- Refactored `developer_mode_example` and Developer Mode documentation for clearer, simpler mode-switching workflows.
+- Relaxed Developer Mode entry and exit restrictions: entering Developer Mode and exiting from High-Level or Upper-Body Development Mode no longer require the `Idle` state or forced `JointDamping` (requires matching robot software).
+
 ## [1.4.0] - 2026-10-27
 
 ### Changed
