@@ -51,12 +51,14 @@ For joint message fields, units, array order, controllable ranges, and zero-posi
 | `action_status_example` | `/ACTION_STATUS` | High-Level Development Mode | Not supported | `ros2 run dr02_pro action_status_example` | Shows the ID, execution stage, and error code of the current action. |
 | `steer_example` | `/STEER` | High-Level Development Mode / Upper-Body Development Mode | Not supported | `ros2 run dr02_pro steer_example` | Use only when the robot is in the `RLControl` state or Upper-Body Development Mode. Keyboard velocity control uses a fixed conservative normalized value of `0.6`; `W/S` moves forward/backward, `A/D` moves left/right, and `Q/E` turns. Releasing a key stops the command; Ctrl+C exits. |
 | `steer_example` | `/REAL_STEER` | High-Level Development Mode / Upper-Body Development Mode | Not supported | `ros2 run dr02_pro steer_example --real` | Use only when the robot is in the `RLControl` state or Upper-Body Development Mode. Publishes a rotation command with `yaw=0.4` for 3 seconds by default; modify `x`, `y`, and `yaw` in the example source as needed. |
+| `neck_steer_example` | `/NECK_STEER` | High-Level Development Mode | Not supported | `ros2 run dr02_pro neck_steer_example <yaw> <pitch>` | Use only in High-Level Development Mode to publish high-level neck commands; in low-level development modes (Upper-Body or Whole-Body), control neck joints through `/JOINTS_CMD` instead. |
 
 > [!WARNING]
 >
 > - Before switching a real robot to `RLControl`, lower it and confirm that both feet are firmly in contact with the ground. The safety suspension may remain attached, but it must not hold the robot off the ground. Switching while suspended may cause sudden motion or loss of stability, resulting in injury or equipment damage.
-> - `action_example`, `gait_example`, and `steer_example` generate robot motion or action commands. Confirm that the motion area is safe before running them.
+> - `action_example`, `gait_example`, `steer_example`, and `neck_steer_example` generate robot motion or action commands. Confirm that the motion area is safe before running them.
 > - `/STEER` values `x`, `y`, and `yaw` are normalized ratios in `[-1.0, 1.0]`, not physical velocities. The example uses a fixed value of `0.6`; actual speed depends on the robot state, gait, and control policy.
+> - `/NECK_STEER` values `yaw` and `pitch` are normalized ratios in `[-1.0, 1.0]`, not physical radians; actual angle ranges follow the robot-side configuration. `/NECK_STEER` does not take effect when the neck is mechanically locked, during preset actions, or in Upper-Body / Whole-Body Development Mode.
 > - Hold a key to generate a continuous command; the command returns to zero approximately `320 ms` after release. The robot may adjust its posture or lean. Test only one direction at a time in a clear area. This example is intended for Topic verification, not performance or maximum-speed testing.
 > - Successfully publishing a command does not mean execution is complete. Use `motion_info_example` to confirm the motion state and `action_status_example` to check built-in action execution results.
 
@@ -107,6 +109,15 @@ For joint message fields, units, array order, controllable ranges, and zero-posi
 | `UNSUPPORTED_MODE(4)` | The current motion state or gait is unsupported. |
 | `IMU_NOT_READY(5)` | IMU data is unavailable or has timed out. |
 | `FEEDBACK_NOT_READY(6)` | Required action feedback is unavailable or has timed out. |
+
+### 2.5 `neck_steer_example` Parameters
+
+| Parameter | Range | Default Mapping | Description |
+| --- | --- | --- | --- |
+| `yaw` | `[-1.0, 1.0]` | `±1.0` maps to `±45°` | Positive turns left, negative turns right. |
+| `pitch` | `[-1.0, 1.0]` | `±1.0` maps to `±20°` | Positive looks down, negative looks up. |
+
+The robot smoothly holds the latest target posture; publish `0 0` to recenter.
 
 ## 3. Monitoring Examples
 

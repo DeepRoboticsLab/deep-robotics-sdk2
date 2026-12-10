@@ -51,12 +51,14 @@ ros2 run dr02_pro <example_name> [args]
 | `action_status_example` | `/ACTION_STATUS` | 高层开发模式 | 不支持 | `ros2 run dr02_pro action_status_example` | 查看当前正在执行的动作 ID、执行阶段和错误码。 |
 | `steer_example` | `/STEER` | 高层开发模式 / 上肢开发模式 | 不支持 | `ros2 run dr02_pro steer_example` | 仅在机器人进入 `RLControl` 状态或者上肢开发模式使用。键盘速度控制使用固定的保守归一化速度 `0.6`；`W/S` 前后，`A/D` 左右，`Q/E` 转向；松开按键自动停，Ctrl+C 退出。 |
 | `steer_example` | `/REAL_STEER` | 高层开发模式 / 上肢开发模式 | 不支持 | `ros2 run dr02_pro steer_example --real` | 仅在机器人进入 `RLControl` 状态或者上肢开发模式使用。默认发布 3 秒 `yaw=0.4` 的旋转指令；可根据需要在示例代码中修改 `x`、`y` 和 `yaw`。 |
+| `neck_steer_example` | `/NECK_STEER` | 高层开发模式 | 不支持 | `ros2 run dr02_pro neck_steer_example <yaw> <pitch>` | 仅在高层开发模式下使用，用于发布高层控头指令；底层开发模式（上肢或全身开发模式）请通过 `/JOINTS_CMD` 控制颈部关节。 |
 
 > [!WARNING]
 >
 > - 实机切换至 `RLControl` 前，必须先将机器人放下并确认双脚稳定接触地面。吊绳可以保留用于保护，但不得使机器人处于悬空状态。悬空切换可能产生突然动作或失稳，造成人身伤害或设备损坏。
-> - `action_example`、`gait_example` 和 `steer_example` 都会产生运动或动作控制，运行前应确认运动空间安全。
+> - `action_example`、`gait_example`、`steer_example` 和 `neck_steer_example` 都会产生运动或动作控制，运行前应确认运动空间安全。
 > - `/STEER` 的 `x`、`y` 和 `yaw` 是 `[-1.0, 1.0]` 的归一化比例，不是实际速度；示例固定使用 `0.6`，实际速度由机器人状态、步态和控制策略决定。
+> - `/NECK_STEER` 的 `yaw` 和 `pitch` 是 `[-1.0, 1.0]` 的归一化比例，不是物理弧度；实际转动范围以机器人端配置为准。颈部机械锁死、执行预设动作或处于上肢/全身开发模式时 `/NECK_STEER` 不生效。
 > - 请持续按住按键；松开后约 `320 ms` 归零。机器人可能调整姿态或产生倾斜，实机测试时应在空旷环境中一次只测试一个方向键。本示例仅用于 Topic 验证，不用于性能或最大速度测试。
 > - 命令发布成功不代表执行完成。使用 `motion_info_example` 确认运动状态，使用 `action_status_example` 查看内置动作执行结果。
 
@@ -107,6 +109,15 @@ ros2 run dr02_pro <example_name> [args]
 | `UNSUPPORTED_MODE(4)` | 当前运动状态或步态不支持。 |
 | `IMU_NOT_READY(5)` | IMU 数据未就绪或超时。 |
 | `FEEDBACK_NOT_READY(6)` | 动作所需反馈未就绪或超时。 |
+
+### 2.5 `neck_steer_example` 参数
+
+| 参数 | 范围 | 默认映射 | 说明 |
+| --- | --- | --- | --- |
+| `yaw` | `[-1.0, 1.0]` | `±1.0` 对应 `±45°` | 正值左转、负值右转。 |
+| `pitch` | `[-1.0, 1.0]` | `±1.0` 对应 `±20°` | 正值低头、负值抬头。 |
+
+机器人会平滑保持最近一次目标姿态，发布 `0 0` 可回正。
 
 ## 3. 状态监测示例
 
